@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Course Scheduler — Tarjan's SCC & Topological Sort</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-content">
+            <div>
+                <h1>Course Scheduler</h1>
+                <p class="subtitle">DSA-3 Project: Tarjan’s Strongly Connected Components &amp; Kahn’s Topological Sorting</p>
+            </div>
+            <div class="header-actions">
+                <button id="loadSampleBtn" class="btn btn-secondary">Load Sample Plan</button>
+                <button id="clearAllBtn" class="btn btn-outline">Clear All</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Status / Error / Loading Banner -->
+        <div id="statusBanner" class="status-banner hidden"></div>
+
+        <!-- 1. DASHBOARD -->
+        <section class="dashboard-grid" aria-label="Dashboard Summary">
+            <div class="stat-card">
+                <span class="stat-label">Total Courses</span>
+                <span id="statCourses" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Prerequisite Relationships</span>
+                <span id="statPrereqs" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Total SCC Bundles</span>
+                <span id="statSccs" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+                <span class="stat-label">Semesters Required</span>
+                <span id="statSemesters" class="stat-value">0</span>
+            </div>
+        </section>
+
+        <!-- 2. COURSE MANAGEMENT -->
+        <section class="card">
+            <h2>Course Management</h2>
+            <div class="management-grid">
+                <!-- Add Course -->
+                <form id="addCourseForm" class="panel">
+                    <h3>Add Course</h3>
+                    <div class="form-row">
+                        <input type="text" id="courseIdInput" placeholder="Course ID (e.g. PHY101)" required>
+                        <input type="text" id="courseNameInput" placeholder="Course Name (e.g. Physics I)" required>
+                        <input type="number" id="courseCreditsInput" placeholder="Credits (opt)" min="0" max="12">
+                        <button type="submit" class="btn btn-primary">Add Course</button>
+                    </div>
+                </form>
+
+                <!-- Add Prerequisite -->
+                <form id="addPrereqForm" class="panel">
+                    <h3>Add Prerequisite (A → B)</h3>
+                    <div class="form-row">
+                        <select id="prereqFromSelect" required>
+                            <option value="">Prerequisite (A)</option>
+                        </select>
+                        <span class="arrow-label">→</span>
+                        <select id="prereqToSelect" required>
+                            <option value="">Target Course (B)</option>
+                        </select>
+                        <label class="checkbox-label" title="Adds both A -> B and B -> A">
+                            <input type="checkbox" id="coreqCheckbox"> Co-requisite (A ↔ B)
+                        </label>
+                        <button type="submit" class="btn btn-primary">Add Edge</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="lists-grid">
+                <div class="panel">
+                    <h3>Courses (<span id="courseCountLabel">0</span>)</h3>
+                    <ul id="courseList" class="item-list"></ul>
+                </div>
+                <div class="panel">
+                    <h3>Prerequisite Edges (<span id="prereqCountLabel">0</span>)</h3>
+                    <ul id="prereqList" class="item-list"></ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. GRAPH VISUALIZATION & 5. CONDENSED DAG -->
+        <section class="graphs-grid">
+            <div class="card">
+                <div class="card-header">
+                    <h2>Original Directed Graph</h2>
+                    <span class="hint">Nodes colored by SCC bundle • Drag nodes to rearrange</span>
+                </div>
+                <div class="svg-wrapper">
+                    <svg id="originalGraphSvg" viewBox="0 0 600 360"></svg>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h2>Condensed DAG</h2>
+                    <span class="hint">Each SCC collapsed into one bundle node</span>
+                </div>
+                <div class="svg-wrapper">
+                    <svg id="condensedGraphSvg" viewBox="0 0 600 360"></svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. SCC VISUALIZATION & 6. SEMESTER SCHEDULE -->
+        <section class="results-grid">
+            <div class="card">
+                <h2>SCC Bundles (Tarjan’s Algorithm)</h2>
+                <div id="sccContainer" class="bundle-list"></div>
+            </div>
+
+            <div class="card">
+                <h2>Semester-by-Semester Schedule (Kahn’s Algorithm)</h2>
+                <div id="semesterContainer" class="semester-list"></div>
+            </div>
+        </section>
+
+        <!-- 6.5 INTERACTIVE ALGORITHM VISUALIZATION -->
+        <section class="card" id="vizSection">
+            <h2>Interactive Algorithm Visualization</h2>
+            <p class="hint" style="margin-bottom: 1rem;">Step through the actual execution trace returned by the Java backend.</p>
+
+            <div class="viz-grid">
+                <!-- Part 1: Tarjan's Algorithm -->
+                <div class="panel">
+                    <div class="viz-header">
+                        <h3>Part 1: Tarjan’s SCC Traversal</h3>
+                        <div class="viz-controls">
+                            <button id="tarjanPrevBtn" class="btn btn-secondary">Previous</button>
+                            <span id="tarjanStepLabel" class="step-badge">0 / 0</span>
+                            <button id="tarjanNextBtn" class="btn btn-primary">Next Step</button>
+                        </div>
+                    </div>
+                    <div id="tarjanVizBody" class="viz-body"></div>
+                </div>
+
+                <!-- Part 3 & 4: Kahn's Topological Sort & Semester Allocation -->
+                <div class="panel">
+                    <div class="viz-header">
+                        <h3>Part 3 &amp; 4: Kahn’s Sort &amp; Semesters</h3>
+                        <div class="viz-controls">
+                            <button id="kahnPrevBtn" class="btn btn-secondary">Previous</button>
+                            <span id="kahnStepLabel" class="step-badge">0 / 0</span>
+                            <button id="kahnNextBtn" class="btn btn-primary">Next Step</button>
+                        </div>
+                    </div>
+                    <div id="kahnVizBody" class="viz-body"></div>
+                </div>
+            </div>
+
+            <!-- Part 2: Graph Condensation -->
+            <div class="panel" style="margin-top: 1rem;">
+                <h3>Part 2: Graph Condensation Pipeline</h3>
+                <div id="condensationVizBody" class="condensation-flow"></div>
+            </div>
+        </section>
+
+        <!-- 7. ALGORITHM EXPLANATION -->
+        <section class="card">
+            <h2>Algorithm Explanation</h2>
+            <div class="explanation-grid">
+                <article class="explain-card">
+                    <h3>1. Directed Graphs</h3>
+                    <p>Courses are modeled as vertices and prerequisites as directed edges <code>A → B</code>, meaning Course A must be completed before Course B.</p>
+                </article>
+                <article class="explain-card">
+                    <h3>2. Strongly Connected Components</h3>
+                    <p>An SCC is a maximal set of courses where every course is reachable from every other. Co-requisites (<code>A → B</code> and <code>B → A</code>) form an SCC.</p>
+                </article>
+                <article class="explain-card">
+                    <h3>3. Tarjan’s Algorithm</h3>
+                    <p>Uses a single DFS pass with <code>discoveryTime[]</code>, <code>lowLink[]</code>, and an active <code>stack</code> to identify all SCCs in <code>O(V + E)</code> time.</p>
+                </article>
+                <article class="explain-card">
+                    <h3>4. Graph Condensation</h3>
+                    <p>Each SCC is collapsed into a single bundle node. Inter-SCC edges are preserved while intra-SCC edges are ignored, yielding a Directed Acyclic Graph (DAG).</p>
+                </article>
+                <article class="explain-card">
+                    <h3>5. Topological Sorting</h3>
+                    <p>Kahn’s algorithm computes component indegrees and repeatedly processes zero-indegree bundles to produce a valid dependency order.</p>
+                </article>
+                <article class="explain-card">
+                    <h3>6. Semester Allocation</h3>
+                    <p>Using topological generations, all zero-indegree bundles available in the same wave are scheduled into the same semester without splitting any SCC.</p>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
